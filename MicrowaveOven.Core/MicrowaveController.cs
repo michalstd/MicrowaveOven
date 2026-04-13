@@ -21,6 +21,11 @@ namespace MicrowaveOven.Core
             if (isOpen)
             {
                 Console.WriteLine("Light ON");
+
+                if (_isHeating)
+                {
+                    StopHeating();
+                }
             }
             else
             {
@@ -43,6 +48,13 @@ namespace MicrowaveOven.Core
                 _isHeating = true;
                 _hw.TurnOnHeater();
             }
+        }
+
+        private void StopHeating()
+        {
+            _isHeating = false;
+            _remainingSeconds = 0;
+            _hw.TurnOffHeater();
         }
     }
 }
