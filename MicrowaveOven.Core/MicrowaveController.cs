@@ -1,12 +1,14 @@
-﻿using System;
+﻿using System.Timers;
 
 namespace MicrowaveOven.Core
 {
     public class MicrowaveController
     {
         private readonly IMicrowaveOvenHW _hw;
+
         private int _remainingSeconds = 0;
         private bool _isHeating = false;
+        private System.Timers.Timer _timer;
 
         public MicrowaveController(IMicrowaveOvenHW hw)
         {
@@ -14,6 +16,9 @@ namespace MicrowaveOven.Core
 
             _hw.DoorOpenChanged += OnDoorChanged;
             _hw.StartButtonPressed += OnStartPressed;
+
+            _timer = new System.Timers.Timer(1000);
+            _timer.Elapsed += OnTick;
         }
 
         private void OnDoorChanged(bool isOpen)
@@ -46,7 +51,22 @@ namespace MicrowaveOven.Core
             {
                 _remainingSeconds = 60;
                 _isHeating = true;
+
                 _hw.TurnOnHeater();
+                _timer.Start();
+            }
+        }
+
+        private void OnTick(object sender, ElapsedEventArgs e)
+        {
+            if (!_isHeating)
+                return;
+
+            _remainingSeconds--;
+
+            if (_remainingSeconds <= 0)
+            {
+                StopHeating();
             }
         }
 
@@ -54,6 +74,8 @@ namespace MicrowaveOven.Core
         {
             _isHeating = false;
             _remainingSeconds = 0;
+
+            _timer.Stop();
             _hw.TurnOffHeater();
         }
     }
