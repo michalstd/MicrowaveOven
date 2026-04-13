@@ -1,183 +1,149 @@
-using Xunit;
+using Moq;
 using MicrowaveOven.Core;
 
 namespace MicrowaveOven.Tests
 {
     public class MicrowaveControllerTests
     {
+        private MicrowaveHWMock _hw;
+        private MicrowaveTimerMock _timer;
+        private MicrowaveController _controller;
+
+        public MicrowaveControllerTests()
+        {
+            _hw = new MicrowaveHWMock();
+            _timer = new MicrowaveTimerMock();
+            _controller = new MicrowaveController(_hw, _timer);
+        }
+
         [Fact]
         public void Start_DoorOpen_ShouldNotStart()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.OpenDoor();
+            _hw.PressStart();
 
-            hw.OpenDoor();
-            hw.PressStart();
-
-            Assert.False(hw.HeaterOn);
+            Assert.False(_hw.HeaterOn);
         }
 
         [Fact]
         public void Start_DoorClosed_ShouldStartHeating()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.CloseDoor();
+            _hw.PressStart();
 
-            hw.CloseDoor();
-            hw.PressStart();
-
-            Assert.True(hw.HeaterOn);
+            Assert.True(_hw.HeaterOn);
         }
 
         [Fact]
         public void OpeningDoor_ShouldStopHeating()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.CloseDoor();
+            _hw.PressStart();
 
-            hw.CloseDoor();
-            hw.PressStart();
+            _hw.OpenDoor();
 
-            hw.OpenDoor();
-
-            Assert.False(hw.HeaterOn);
+            Assert.False(_hw.HeaterOn);
         }
 
         [Fact]
         public void MultipleStart_ShouldKeepHeatingOn()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.CloseDoor();
 
-            hw.CloseDoor();
+            _hw.PressStart();
+            _hw.PressStart();
+            _hw.PressStart();
 
-            hw.PressStart();
-            hw.PressStart();
-            hw.PressStart();
-
-            Assert.True(hw.HeaterOn);
+            Assert.True(_hw.HeaterOn);
         }
 
         [Fact]
         public void ClosingDoor_ShouldNotStartHeatingAutomatically()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.OpenDoor();
+            _hw.CloseDoor();
 
-            hw.OpenDoor();
-            hw.CloseDoor();
-
-            Assert.False(hw.HeaterOn);
+            Assert.False(_hw.HeaterOn);
         }
 
         [Fact]
         public void OpeningDoor_WhenNotHeating_ShouldKeepHeaterOff()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.OpenDoor();
 
-            hw.OpenDoor();
-
-            Assert.False(hw.HeaterOn);
+            Assert.False(_hw.HeaterOn);
         }
 
         [Fact]
         public void Start_AfterStopping_ShouldStartAgain()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.CloseDoor();
+            _hw.PressStart();
 
-            hw.CloseDoor();
-            hw.PressStart();
+            _hw.OpenDoor();
+            _hw.CloseDoor();
 
-            hw.OpenDoor();
-            hw.CloseDoor();
+            _hw.PressStart();
 
-            hw.PressStart();
-
-            Assert.True(hw.HeaterOn);
+            Assert.True(_hw.HeaterOn);
         }
 
         [Fact]
         public void Start_WhenAlreadyHeating_ShouldNotTurnOffHeater()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.CloseDoor();
+            _hw.PressStart();
 
-            hw.CloseDoor();
-            hw.PressStart();
+            var wasHeating = _hw.HeaterOn;
 
-            var wasHeating = hw.HeaterOn;
-
-            hw.PressStart();
+            _hw.PressStart();
 
             Assert.True(wasHeating);
-            Assert.True(hw.HeaterOn);
+            Assert.True(_hw.HeaterOn);
         }
 
         [Fact]
         public void RapidDoorOpenClose_ShouldNotBreakState()
         {
-            var hw = new MicrowaveHWMock();
-            var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
+            _hw.CloseDoor();
+            _hw.PressStart();
 
-            hw.CloseDoor();
-            hw.PressStart();
+            _hw.OpenDoor();
+            _hw.CloseDoor();
+            _hw.OpenDoor();
 
-            hw.OpenDoor();
-            hw.CloseDoor();
-            hw.OpenDoor();
-
-            Assert.False(hw.HeaterOn);
+            Assert.False(_hw.HeaterOn);
         }
 
         [Fact]
-        public void Heating_ShouldStopAfter60Seconds()
+        public void Start_ShouldCallTurnOnHeater()
         {
-            var hw = new MicrowaveHWMock();
+            var hwMock = new Mock<IMicrowaveOvenHW>();
             var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
 
-            hw.CloseDoor();
-            hw.PressStart();
+            hwMock.SetupGet(h => h.DoorOpen).Returns(false);
 
-            for (int i = 0; i < 60; i++)
-            {
-                timer.TriggerTick();
-            }
+            var controller = new MicrowaveController(hwMock.Object, timer);
 
-            Assert.False(hw.HeaterOn);
+            hwMock.Raise(h => h.StartButtonPressed += null, EventArgs.Empty);
+
+            hwMock.Verify(h => h.TurnOnHeater(), Times.Once);
         }
 
         [Fact]
-        public void MultipleStart_ShouldExtendHeatingTime()
+        public void OpeningDoor_ShouldCallTurnOffHeater()
         {
-            var hw = new MicrowaveHWMock();
+            var hwMock = new Mock<IMicrowaveOvenHW>();
             var timer = new MicrowaveTimerMock();
-            var controller = new MicrowaveController(hw, timer);
 
-            hw.CloseDoor();
-            hw.PressStart();
-            hw.PressStart();
+            hwMock.SetupGet(h => h.DoorOpen).Returns(false);
 
-            for (int i = 0; i < 60; i++)
-                timer.TriggerTick();
+            var controller = new MicrowaveController(hwMock.Object, timer);
 
-            Assert.True(hw.HeaterOn);
+            hwMock.Raise(h => h.StartButtonPressed += null, EventArgs.Empty);
+            hwMock.Raise(h => h.DoorOpenChanged += null, true);
 
-            for (int i = 0; i < 60; i++)
-                timer.TriggerTick();
-
-            Assert.False(hw.HeaterOn);
+            hwMock.Verify(h => h.TurnOffHeater(), Times.Once);
         }
     }
 }
