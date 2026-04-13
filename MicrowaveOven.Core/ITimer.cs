@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace MicrowaveOven.Core
+﻿namespace MicrowaveOven.Core
 {
     public interface ITimer
     {
